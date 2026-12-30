@@ -59,9 +59,9 @@ def check_date(question:str):
             if parsed_data > datetime.now():
                 raise ValueError()
             
-            return user_input
+            return parsed_data
         except ValueError:
-            print(f"Please enter a valid date.")
+            print(f"Please enter a valid date in the format MM-DD-YYY.")
             
             
 # show summary
@@ -69,10 +69,12 @@ def show_summary(dictionary, name):
     print("----------------------------")
     print(f"Summary for patient: {name}")
     print("----------------------------")
-    num = 1
+    print(f"1. Name: {name}")
+    num = 2
     for item in dictionary[name]:
-        print(f"{num}. {item}: {dictionary[name][item]}")
-        num +=1
+        if item != "summary":
+            print(f"{num}. {item}: {dictionary[name][item]}")
+            num +=1
     print("----------------------------")
 
 # check summary - ask patient too verify their summary is correct
@@ -80,9 +82,13 @@ def check_summary(dictionary, patient):
     show_summary(dictionary, patient)
 
     summary = check_yes_no("Is the summary above correct? y/n")
-    incorrect_nums = None
+    incorrect_num = None
     if summary == "Yes":
         dictionary[patient]["summary"] = "patient approved"
+        print("----------------------------")
+        print("Thank you for you responses.")
+        print("----------------------------")
+        return "approved"
     else:
         dictionary[patient]["summary"] = "needs review"
 
@@ -91,8 +97,8 @@ def check_summary(dictionary, patient):
         total_lines = 0
         for x in dictionary[patient]:
             total_lines += 1
-        incorrect_nums = check_int("Enter the/a number that is incorect", 1, total_lines-1)
-        return incorrect_nums
+        incorrect_num = check_int("Enter the/a number that is incorect", 1, total_lines)
+        return incorrect_num
 
 patients = {}
 class Question:
@@ -100,60 +106,111 @@ class Question:
         self.dictionary = dictionary
 
 
-# NAME 
+# 1) NAME 
 name = check_string("What is your name?", "Please enter your name: ")
 patients[name] = {} 
 
-# DOB
+# 2) DOB
 dob = check_date("Enter your date of birth (MM-DD-YYYY)")
 patients[name]["dob"] = dob
 
-# SYMPTOM
+# 3) SYMPTOM
 symptom = check_string("What is your main symptom(s)?", "Please enter your main symptom: ")
 patients[name]["symptom(s)"] = symptom
 
-# START DATE
-start_date = check_int("How many days ago did you notice the symptom(s)?", 0, 50)
+# 4) START DATE
+try:
+    start_date = check_date("When did you symptom(s) begin (MM-DD-YYYY)")
+    if start_date < dob:
+        raise ValueError
+except ValueError:
+    print("Error: symptoms start date is before d.o.b. Please try again.")    
+
 patients[name]["symptom(s)_start_date"] = start_date
 
-# PAIN
-pain = check_int("Rate your pain from 1-10 (10 being most painful)", 0, 10)
+# 5) PAIN
+pain = check_int("Rate your pain from 0-10 (10 being most painful)", 0, 10)
 patients[name]["pain"] = pain 
 
-# TAKE MED?
+# 6) TAKE MED?
 takes_med = check_yes_no("Do you take any medications? y/n")
 patients[name]["takes_medicine"] = takes_med
 
-# MEDICATIONS
+# 7) MEDICATIONS
 if takes_med == "Yes":
     medications = check_string("List the medications you take", "Please list the medications you take: ")
     patients[name]["medications"] = medications
+else:
+    patients[name]["medications"] = "N/A"
 
-# ALLERGIES?
+# 8) HAS ALLERGIES?
 has_allergies = check_yes_no("Do you have any allergies? y/n")
 patients[name]["has_allergies"] = has_allergies
 
-# ALLERGIES
+# 9) ALLERGIES
 if has_allergies == "Yes":
     # Ask & Check
     allergies = check_string("List your allergies", "Please list your allergies: ")
     patients[name]["allergies"] = allergies
-
-# print summary
+else:
+    patients[name]["allergies"] = "N/A"
 
 
 # CORRECTNESS
-incorrect_nums = check_summary(patients, name)
+incorrect_num = check_summary(patients, name)
 # CORRECTIONS
-# pain
-if incorrect_nums == 4:
-        # PAIN
-    pain = check_int("Rate your pain from 1-10 (10 being most painful)", 0, 10)
-    patients[name]["pain"] = pain 
-    check_summary(patients, name)
+while incorrect_num != "approved":
+    # name
+    if incorrect_num == 1:
+        prev_name = name
+        name = check_string("What is your name?", "Please enter your name: ")
+        patients[name] = patients.pop(prev_name)
+        incorrect_num = check_summary(patients, name)
+    # dov
+    if incorrect_num == 2:
+        dob = check_date("Enter your date of birth (MM-DD-YYYY)")
+        patients[name]["dob"] = dob
+        incorrect_num = check_summary(patients, name)
+    # symptoms
+    elif incorrect_num == 3:
+        symptom = check_string("What is your main symptom(s)?", "Please enter your main symptom: ")
+        patients[name]["symptom(s)"] = symptom
+        incorrect_num = check_summary(patients, name)
+    # symptoms start date
+    elif incorrect_num == 4:
+        start_date = check_date("When did your symptom(s) begin? (MM-DD-YYYY): ")
+        patients[name]["symptom(s)_start_date"] = start_date
+        incorrect_num = check_summary(patients, name)
+    # pain
+    elif incorrect_num == 5:
+        pain = check_int("Rate your pain from 0-10 (10 being most painful)", 0, 10)
+        patients[name]["pain"] = pain 
+        incorrect_num = check_summary(patients, name)
+    # takes medicine?
+    elif incorrect_num == 6 or incorrect_num == 7:
+        takes_med = check_yes_no("Do you take any medications? y/n")
+        patients[name]["takes_medicine"] = takes_med
 
+        # medicine
+        if takes_med == "Yes":
+            medications = check_string("List the medications you take", "Please list the medications you take: ")
+            patients[name]["medications"] = medications
+        else:
+            patients[name]["medications"] = "N/A"
+        incorrect_num = check_summary(patients, name)
+    # has allergies?
+    elif incorrect_num == 8 or incorrect_num == 9:
+        has_allergies = check_yes_no("Do you have any allergies? y/n")
+        patients[name]["has_allergies"] = has_allergies
+
+        # allergies
+        if has_allergies == "Yes":
+            allergies = check_string("List your allergies", "Please list your allergies: ")
+            patients[name]["allergies"] = allergies
+        else:
+            patients[name]["allergies"] = "N/A"
+        incorrect_num = check_summary(patients, name)
 
 show_summary(patients, name)
-print("Thank you for your responses.")
-print("-----------------------------")
+
 
