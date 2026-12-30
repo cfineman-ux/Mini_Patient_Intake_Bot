@@ -1,5 +1,5 @@
 
-from datetime import datetime
+from datetime import datetime, date
 
 # say hello
 print("Hello! This is a practice project. NOT A REAL MEDICAL TOOL.")
@@ -53,10 +53,15 @@ def check_date(question:str):
     while True:
         try:
             user_input = input(f"{question}: ")
-            user_input = datetime.strptime(user_input.strip(), "%m-%d-%Y")
+            parsed_data = datetime.strptime(user_input.strip(), "%m-%d-%Y")
+
+            # birthday should not be ahead of today's date
+            if parsed_data > datetime.now():
+                raise ValueError()
+            
             return user_input
         except ValueError:
-            print(f"Please enter a valid date (MMD-DD-YYYY): ")
+            print(f"Please enter a valid date.")
             
             
 # show summary
@@ -69,17 +74,38 @@ def show_summary(dictionary, name):
         print(f"{num}. {item}: {dictionary[name][item]}")
         num +=1
     print("----------------------------")
-        
 
+# check summary - ask patient too verify their summary is correct
+def check_summary(dictionary, patient):
+    show_summary(dictionary, patient)
+
+    summary = check_yes_no("Is the summary above correct? y/n")
+    incorrect_nums = None
+    if summary == "Yes":
+        dictionary[patient]["summary"] = "patient approved"
+    else:
+        dictionary[patient]["summary"] = "needs review"
+
+        # Ask which number is wrong
+        # ex: 1,2
+        total_lines = 0
+        for x in dictionary[patient]:
+            total_lines += 1
+        incorrect_nums = check_int("Enter the/a number that is incorect", 1, total_lines-1)
+        return incorrect_nums
 
 patients = {}
+class Question:
+    def __init__(self, dictionary):
+        self.dictionary = dictionary
+
 
 # NAME 
 name = check_string("What is your name?", "Please enter your name: ")
 patients[name] = {} 
 
 # DOB
-dob = check_date("Enter your date of birth (MM-DD-YYY)")
+dob = check_date("Enter your date of birth (MM-DD-YYYY)")
 patients[name]["dob"] = dob
 
 # SYMPTOM
@@ -91,7 +117,7 @@ start_date = check_int("How many days ago did you notice the symptom(s)?", 0, 50
 patients[name]["symptom(s)_start_date"] = start_date
 
 # PAIN
-pain = check_int("Rate your pain from 1-10 (10 being most painful)", 1, 10)
+pain = check_int("Rate your pain from 1-10 (10 being most painful)", 0, 10)
 patients[name]["pain"] = pain 
 
 # TAKE MED?
@@ -114,13 +140,20 @@ if has_allergies == "Yes":
     patients[name]["allergies"] = allergies
 
 # print summary
-show_summary(patients, name)
+
 
 # CORRECTNESS
-summary = check_yes_no("Is the summary above correct? y/n")
-if summary == "Yes":
-    patients[name]["summary"] = "patient approved"
-else:
-    patients[name]["summary"] = "needs review"
+incorrect_nums = check_summary(patients, name)
+# CORRECTIONS
+# pain
+if incorrect_nums == 4:
+        # PAIN
+    pain = check_int("Rate your pain from 1-10 (10 being most painful)", 0, 10)
+    patients[name]["pain"] = pain 
+    check_summary(patients, name)
 
+
+show_summary(patients, name)
 print("Thank you for your responses.")
+print("-----------------------------")
+
